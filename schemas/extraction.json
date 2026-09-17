@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/orkg/extraction.schema.json",
+  "title": "Extraction",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["resource_id", "field", "value", "evidence", "schema_version", "model_version", "prompt_version"],
+  "properties": {
+    "resource_id": {"type": "string", "minLength": 1},
+    "field": {"type": "string", "minLength": 1},
+    "value": {"type": "string", "minLength": 1},
+    "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
+    "uncertainty": {"type": ["string", "null"]},
+    "schema_version": {"type": "string", "minLength": 1},
+    "model_version": {"type": "string", "minLength": 1},
+    "prompt_version": {"type": "string", "minLength": 1}
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_id", "quote"],
+      "properties": {
+        "source_id": {"type": "string", "minLength": 1},
+        "quote": {"type": "string", "minLength": 1},
+        "locator": {"type": ["string", "null"]}
+      }
+    }
+  }
+}

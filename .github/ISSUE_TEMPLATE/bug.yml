@@ -1,0 +1,25 @@
+name: Bug
+about: Fehler oder unerwartetes Verhalten melden
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Beschreibung
+      description: Was ist passiert und was wurde erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduktion
+      description: Schritte, Eingaben, Logs ohne Secrets und Umgebung.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Sicherheits- und Datenwirkung
+      description: Können Daten verloren gehen oder externe Systeme verändert werden?
+    validations:
+      required: true

@@ -1,0 +1,25 @@
+name: Feature
+about: Eine neue, testbare Funktion vorschlagen
+labels: [feature]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem und Ziel
+      description: Welches Nutzer- oder Betriebsproblem wird gelöst?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Akzeptanzkriterien
+      description: Messbare Kriterien, einschließlich Tests und Evidenz.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Sicherheitsgrenzen
+      options:
+        - label: Keine produktiven ORKG-Schreibzugriffe erforderlich
+        - label: Sicherheits- und Datenschutzfolgen sind beschrieben

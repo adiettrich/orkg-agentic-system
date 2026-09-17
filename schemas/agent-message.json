@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/orkg/agent-message.schema.json",
+  "title": "AgentMessage",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol_version", "run_id", "sender", "status", "payload", "evidence", "uncertainty", "open_questions", "requires_human_approval"],
+  "properties": {
+    "protocol_version": {"type": "string", "minLength": 1},
+    "run_id": {"type": "string", "minLength": 1},
+    "sender": {"type": "string", "minLength": 1},
+    "status": {"enum": ["completed", "needs_review", "failed", "aborted"]},
+    "payload": {"type": "object"},
+    "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
+    "uncertainty": {"type": "string", "minLength": 1},
+    "open_questions": {"type": "array", "items": {"type": "string"}},
+    "requires_human_approval": {"type": "boolean"},
+    "model_version": {"type": ["string", "null"]},
+    "prompt_version": {"type": ["string", "null"]}
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_id", "quote"],
+      "properties": {
+        "source_id": {"type": "string", "minLength": 1},
+        "quote": {"type": "string", "minLength": 1},
+        "locator": {"type": ["string", "null"]}
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+environment: development
+read_only: true
+log_level: INFO
+orkg:
+  timeout_seconds: 10
+  max_retries: 2
+  rate_limit_per_second: 2
+llm:
+  provider: null
+  model: null

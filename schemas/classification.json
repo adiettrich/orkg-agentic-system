@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/orkg/classification.schema.json",
+  "title": "Classification",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["resource_id", "category", "score", "taxonomy_id", "taxonomy_version", "evidence", "model_version", "prompt_version"],
+  "properties": {
+    "resource_id": {"type": "string", "minLength": 1},
+    "category": {"type": "string", "minLength": 1},
+    "score": {"type": "number", "minimum": 0, "maximum": 1},
+    "taxonomy_id": {"type": "string", "minLength": 1},
+    "taxonomy_version": {"type": "string", "minLength": 1},
+    "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
+    "uncertainty": {"type": ["string", "null"]},
+    "model_version": {"type": "string", "minLength": 1},
+    "prompt_version": {"type": "string", "minLength": 1}
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_id", "quote"],
+      "properties": {
+        "source_id": {"type": "string", "minLength": 1},
+        "quote": {"type": "string", "minLength": 1},
+        "locator": {"type": ["string", "null"]}
+      }
+    }
+  }
+}

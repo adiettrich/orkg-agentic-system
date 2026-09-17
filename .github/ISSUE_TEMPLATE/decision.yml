@@ -1,0 +1,25 @@
+name: Architecture decision
+about: Eine Architektur- oder Sicherheitsentscheidung dokumentieren
+labels: [architecture, decision]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Kontext
+      description: Welche Entscheidung muss getroffen werden und warum?
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Optionen und Bewertung
+      description: Alternativen, Kriterien, Risiken und Konsequenzen.
+    validations:
+      required: true
+  - type: checkboxes
+    id: approval
+    attributes:
+      label: Freigabe
+      options:
+        - label: Betroffene menschliche Verantwortliche sind benannt
+        - label: Produktive oder irreversible Auswirkungen wurden geprüft

@@ -1,0 +1,11 @@
+environment: test
+read_only: true
+log_level: WARNING
+orkg:
+  base_url: http://mock.invalid
+  timeout_seconds: 1
+  max_retries: 0
+  rate_limit_per_second: 100
+llm:
+  provider: mock
+  model: deterministic-fixture

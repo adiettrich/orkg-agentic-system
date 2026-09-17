@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/orkg/resource.schema.json",
+  "title": "OrkgResource",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["resource_id", "title", "retrieved_at"],
+  "properties": {
+    "resource_id": {"type": "string", "minLength": 1},
+    "doi": {"type": ["string", "null"]},
+    "title": {"type": "string", "minLength": 1},
+    "abstract": {"type": ["string", "null"]},
+    "authors": {"type": "array", "items": {"type": "string"}},
+    "source_url": {"type": ["string", "null"], "format": "uri"},
+    "retrieved_at": {"type": "string", "format": "date-time"},
+    "raw_payload_sha256": {
+      "type": ["string", "null"],
+      "pattern": "^[a-fA-F0-9]{64}$"
+    }
+  }
+}

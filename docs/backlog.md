@@ -1,0 +1,26 @@
+# Bootstrap-Backlog
+
+Priorität: `P0` blockiert fachliche Entwicklung, `P1` benötigt vor Pilot,
+`P2` später.
+
+| ID | Prio | Ticket | Akzeptanzkriterien | Abhängigkeiten |
+|---|---|---|---|---|
+| ORKG-001 | P0 | Produktspezifikation bestätigen | Domäne, Zielgruppen, Nicht-Ziele und Metrikziele menschlich freigegeben | PRODUCT_SPEC.md |
+| ORKG-002 | P0 | Technologie- und ADR-Review | ADR-0001 bis ADR-0007 entschieden oder begründet offen | ADRs |
+| ORKG-003 | P0 | Berechtigungs- und Sicherheitsmodell freigeben | Rollen, Tool-Allowlist, Secret- und Schreibmodell geprüft | SECURITY.md, threat-model.md |
+| ORKG-004 | P0 | ORKG-Leseadapter gegen dokumentierten Endpoint testen | Pagination, Fehler, Timeout, Rate Limit, Auth und Lizenzannahmen belegt | ADR-0002 |
+| ORKG-005 | P0 | Persistenzschema entwerfen | Versionierung, Audit, Rohdatenreferenz und Migrationen reviewed | ADR-0004 |
+| ORKG-006 | P1 | Agenten-Workflow auswählen | Retry-, Timeout-, Abbruch- und HITL-Verhalten als Testfälle vorhanden | ADR-0003 |
+| ORKG-007 | P1 | Gold-Datensatz aufbauen | manuell geprüft, lizenziert, versioniert und mit Evidenzstellen | evaluation.md |
+| ORKG-008 | P1 | Strukturierte LLM-Ausgabe implementieren | Pydantic/JSON-Schema, Invalid-Output-Handling und Versionierung getestet | ADR-0005 |
+| ORKG-009 | P1 | Review API als Read/Draft-API | Auth-/Audit-Schnittstelle definiert; kein impliziter ORKG-Write | ADR-0006 |
+| ORKG-010 | P1 | Observability-Grundlage | strukturierte Logs, Trace-/Run-ID, Kosten- und Promptmetadaten mit Redaction | ADR-0007 |
+| ORKG-011 | P1 | Sicherheits- und Dependency-Checks härten | CI prüft Secrets, Abhängigkeiten, Container und Lizenzen | security.yml |
+| ORKG-012 | P2 | Taxonomie-Verwaltung | Versionierung, Review und Rollback getestet | ORKG-001, ORKG-005 |
+| ORKG-013 | P2 | Evaluation-Pipeline | reproduzierbare Metriken und Review-Stichproben | ORKG-007, ORKG-008 |
+
+## Ticket-Arbeitsprodukt
+
+Jedes Ticket endet mit einem Reviewbericht nach `docs/agent-protocol.md` und
+nennt geänderte Dateien, ausgeführte Prüfungen, Risiken, offene Fragen und
+Freigabebedarf.

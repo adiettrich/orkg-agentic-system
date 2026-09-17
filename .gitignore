@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+build/
+dist/
+
+# Environments and secrets
+.venv/
+venv/
+.env
+.env.*
+# The checked-in template is named env.example.template because .env.example is protected here.
+*.pem
+*.key
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+
+# Local data and databases
+*.sqlite3
+*.db
+data/local/
+logs/
+
+# Test and generated artifacts
+reports/
+
+# Docker overrides
+docker-compose.override.yml
