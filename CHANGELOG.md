@@ -18,6 +18,12 @@ festgehalten.
 - Selbstgehosteten Renovate-GitHub-Action-Workflow mit manueller Dry-Run- und
   zeitgesteuerter PR-Erstellung vorbereitet; eigene GitHub App erforderlich
 - Manueller ORKG-Titelsuchlauf mit zeitlich begrenztem JSON-Artefakt vorbereitet
+- Experimenteller arXiv-Metadatenadapter und Offline-Evidenzvalidierung;
+  kein automatischer Recherche- oder LLM-Lauf
+- OpenRouter-Budget- und Rechte-Gate für spätere Integration dokumentiert
+- Manueller ORKG-/arXiv-/OpenAlex-Kandidatenlauf mit separater Suchphrase und
+  optionalem lokalem JSON, ohne Relevanzbewertung oder Modellaufruf.
+  OpenAlex-Erweiterung ändert den lokalen Ergebnisvertrag auf Version 2.0.
 
 ### Fixed
 

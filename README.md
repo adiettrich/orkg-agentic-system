@@ -53,15 +53,50 @@ docker compose up -d postgres
 - ORKG-Schreibzugriffe sind standardmäßig deaktiviert.
 - Externe und irreversible Aktionen benötigen eine explizite Freigabe.
 - Automatisierte Tests verwenden ausschließlich Test- und Mockdaten. Der experimentelle
-  Paper-Adapter kann nach expliziter Instanziierung öffentliche ORKG-Daten lesen;
-  er ist noch nicht in API oder Workflow eingebunden.
+  ORKG-Paper-Adapter wird nur nach expliziter Instanziierung oder über den
+  manuellen Suchworkflow verwendet; arXiv und OpenAlex werden nur durch explizite
+  lokale Aufrufe oder den manuellen Kandidatenlauf abgefragt.
 
 ## Experimenteller ORKG-Paper-Adapter
 
 `OrkgPaperClient` bietet einzelne, begrenzte Titel-Suchseiten und Einzelabrufe.
 Der Vertrag, Einschränkungen und Umgang mit Rohdaten stehen in den
-[API-Verträgen](docs/api-contracts.md). Noch keine automatische Recherche,
-Speicherung, Relevanzbewertung oder Anbindung an arXiv/OpenAlex.
+[API-Verträgen](docs/api-contracts.md). Keine automatische Relevanzbewertung.
+
+## Experimenteller arXiv-Adapter
+
+`ArxivClient` kann nach expliziter Instanziierung eine Seite mit höchstens 20
+Treffern zu einer Titel-/Abstract-Phrase lesen. Er ist nicht mit dem GitHub-Lauf
+verbunden. Die globale arXiv-Grenze (ein Request je drei Sekunden und eine
+Verbindung über alle kontrollierten Maschinen) müssen Betreiber selbst
+sicherstellen. [Vertrag und Einschränkungen](docs/api-contracts.md),
+[Ticket](docs/tickets/ORKG-014-arxiv-research.md).
+
+## Manueller Kandidatenlauf
+
+Lokal im Projektverzeichnis starten:
+
+```bash
+.venv/bin/python -m orkg_system.workflows.candidate_research
+```
+
+Nach der Forschungsbeschreibung wird separat eine kurze englische Suchphrase
+abgefragt; nur diese Phrase wird an ORKG, arXiv und OpenAlex übertragen. Die
+Ergebnisse sind ungeprüft und nicht vollständig: höchstens eine Seite mit fünf
+Treffern pro Quelle, ohne Zusammenführung, LLM, Volltextdownload oder Relevanz-
+bewertung. OpenAlex kann zusätzlich indexierten Volltext durchsuchen; Abstracts
+werden aus einem Token-Index rekonstruiert. Globale arXiv- und OpenAlex-Limits
+auch zwischen Läufen selbst einhalten. Für ein **neues** lokales
+JSON-Dokument den optionalen Parameter `--output ergebnisse.json` ergänzen;
+Verzeichnis muss dem Nutzer gehören und darf für Gruppe/Andere nicht schreibbar
+sein. Das Artefakt enthält Eingaben und Abstracts, deren Schutz und Nutzung
+vorher zu prüfen sind. Der Vertrag wurde für OpenAlex auf Version 2.0 erweitert.
+Details: [ORKG-015](docs/tickets/ORKG-015-openalex.md).
+
+Eine Offline-Evidenzprüfung ist vorbereitet. Das
+[OpenRouter-Gate](docs/tickets/ORKG-021-openrouter-gate.md) dokumentiert die
+Voraussetzungen für spätere LLM-Aufrufe, insbesondere die noch nicht
+nachgewiesene 1-USD-Grenze.
 
 ## CI im aktuellen Checkout
 
@@ -89,15 +124,13 @@ müssen geprüft werden. Ein Lockfile gibt es noch nicht; transitive Abhängigke
 sind nicht vollständig abgedeckt. PostgreSQL-Major-Updates benötigen einen
 separaten Migrations- und Backupplan.
 
-Renovate läuft künftig als GitHub Action im eigenen Repository, nicht über die
-Mend-gehostete App. Der Workflow prüft täglich um 05:17 UTC; bei manueller
-Auslösung auf `main` läuft er im schreibfreien Dry-Run-Modus. Der Zeitplan kann
-verzögert ausgeführt werden. Die Action benötigt eine eigene, auf dieses Repo
-beschränkte GitHub App mit Repository-Berechtigungen. Anleitung zu App,
-Variablen, Secrets und Aktivierung: [Ticket ORKG-018](docs/tickets/ORKG-018-renovate.md).
-Der reguläre Lauf kann Branches, Update-PRs und ein Dependency-Dashboard-Issue
-erstellen; GitHub-Benachrichtigungen können per E-Mail informieren. Ohne App und
-Secrets funktioniert der Lauf nicht. Es ist noch kein echter Lauf erfolgt.
+Die bestehende Mend-gehostete Renovate-App bleibt vorerst aktiv. Ein eigener
+GitHub-Actions-Runner ist vorbereitet, aber nicht als Ersatz bestätigt; beide
+Runner sollen nicht unkoordiniert parallel arbeiten. Der vorbereitete Workflow
+prüft täglich um 05:17 UTC und kann Branches, PRs und ein Dashboard-Issue
+erstellen; manuelle Auslösung auf `main` ist ein schreibfreier Dry Run. Er
+benötigt eine eigene GitHub App und Secrets. Details und Aktivierung:
+[Ticket ORKG-018](docs/tickets/ORKG-018-renovate.md).
 
 ## Statusberichte
 

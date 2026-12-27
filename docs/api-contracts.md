@@ -60,6 +60,49 @@ eine Relevanzbewertung findet nicht statt. Der GitHub-Workflow ist ausschließli
 manuell auslösbar, bei Fehlern wird kein Artefakt hochgeladen. Details und offene
 Rechtefragen: `docs/tickets/ORKG-019-manual-research.md`.
 
+### Experimenteller arXiv-Adapter
+
+`ArxivClient.search_papers(phrase, limit=20)` führt unabhängig von ORKG eine
+Phrasensuche in Titel **oder Abstract**, sortiert nach Einreichungsdatum absteigend,
+auf der ersten Seite aus. Ergebnis: `ArxivPage` mit `ArxivPaper`-Objekten,
+getrennten arXiv-IDs/Versionen und DOIs, Pagination, Abrufzeit und temporären
+Atom-Bytes. Keine Volltextsuche, Persistenz, Quellzusammenführung oder
+Relevanzbewertung. Ungültige oder fehlerhafte Antworten werden als ganze Seite
+abgewiesen; eine zulässige kleinere serverseitige `itemsPerPage` wird akzeptiert,
+ihre Bedeutung ist live noch nicht verifiziert. Bei älteren IDs können abweichende,
+äquivalente Klassifikationspräfixe in `id` und `alternate` zum Abbruch führen.
+HTTP-Fehler, komprimierte oder zu große Antworten werden nicht als vollständige
+Rohdaten übergeben. Keine Redirects. Höchstens drei Retries;
+Anfragen sind je Instanz serialisiert mit mindestens drei Sekunden Abstand.
+**Die arXiv-Vorgaben gelten über alle kontrollierten Maschinen hinweg:** Betreiber
+müssen weitere Instanzen und Prozesse koordinieren. Siehe
+[ORKG-014](tickets/ORKG-014-arxiv-research.md) und
+[ADR-0009](decisions/ADR-0009-arxiv-metadata-adapter.md).
+
+### OpenAlex-Adapter und manueller Kandidatenlauf
+
+`OpenAlexClient.search_works(phrase, limit=5)` sucht keyless maximal eine Seite
+in Titel, Abstract, indexiertem Volltext und Keywords. Sortierung nach OpenAlex-
+Publikationsdatum ist keine Relevanzbewertung. Das Datum kann ungenau sein;
+Jahr und Präzision bleiben getrennt. IDs/DOI, flüchtige Antwortbytes und
+rekonstruierte Abstracts sind untrusted. Abstracts aus Token-Index sind
+verlustbehaftet, keine Originalzitate. Eine serverseitig unvollständige Suche
+(`timed_out`) wird abgelehnt. Limits sind instanzlokal; serverseitige Kosten- und
+Frequenzvorgaben gelten global pro Netzwerk. [ORKG-015](tickets/ORKG-015-openalex.md).
+
+`python -m orkg_system.workflows.candidate_research` fragt eine lokal bleibende
+Forschungsbeschreibung und eine separate Suchphrase interaktiv ab. Die Phrase
+wird an ORKG, arXiv und OpenAlex gesendet. Je Quelle eine Seite mit maximal fünf
+Treffern; keine semantische Suche, Zusammenführung, LLM- oder Relevanzbewertung.
+Die Ausgabe unterscheidet `not_assessed` (Abstract vorhanden) und `not_assessable`
+(vom Adapter kein Abstract); ein leerer arXiv-Abstract verursacht einen
+Quellenfehler. Quellenfehler verwerfen den Lauf. Das optionale lokale JSON hat
+Vertrag **2.0**, Quellen, Identitäten, Text und Laufmetadaten, keine Rohantwort;
+vorhandene Dateien werden nicht überschrieben. ORKG-/arXiv-only-Vertrag 1.0 ist
+nicht kompatibel. Globale arXiv-Frequenzgrenzen müssen Betreiber koordinieren.
+[ORKG-022](tickets/ORKG-022-manual-multisource.md),
+[ADR-0011](decisions/ADR-0011-openalex-source.md).
+
 ## Relevance Service
 
 ```python
@@ -71,7 +114,9 @@ class RelevanceService(Protocol):
 ```
 
 Das Ergebnis braucht Label, Score, Evidenz, Unsicherheit sowie Modell-, Prompt-
-und Taxonomie-/Kontextversion.
+und Taxonomie-/Kontextversion. ORKG-008 entwickelt separat einen strengeren,
+offline testbaren Vertrag; er ist noch nicht mit dem älteren `RelevanceAssessment`
+oder einem LLM verbunden. Details: [ORKG-008](tickets/ORKG-008-relevance-validation.md).
 
 ## Extraction Service
 
