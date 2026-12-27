@@ -53,6 +53,16 @@ liegen dort unter `.github/workflows/`. Die Dateien sind für eine Projektwurzel
 ohne zusätzliches Unterverzeichnis konfiguriert. Die Korrektur muss noch
 committet und gepusht werden; eine tatsächliche CI-Ausführung ist nicht belegt.
 
+## Dependency-Updates (ORKG-018, Proposed)
+
+Renovate wird als GitHub-Actions-Workflow in diesem Repository betrieben; zur
+Authentifizierung ist eine eigene, auf dieses Repository beschränkte GitHub App
+vorgesehen. Der manuelle Lauf ist ein Dry Run, der tägliche Zeitplan darf nach
+Aktivierung Update-PRs und ein Dashboard erstellen. Automerge ist deaktiviert.
+Ein Python-Lockfile wird weder vorausgesetzt noch erstellt. App-Einrichtung und
+Berechtigungen benötigen menschliche Freigabe. Fehlender Lockfile und der
+Umgang mit PostgreSQL-Major-Updates bleiben Risiken; siehe Ticket ORKG-018.
+
 ## Offene Punkte
 
 - genaue Python-/Dependency-Pinning- und Lockfile-Strategie

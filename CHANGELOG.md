@@ -15,6 +15,9 @@ festgehalten.
 - CI-Prüfungen für Linting, Typprüfung und Tests
 - Entwurf für Themenprofil, Quellenreihenfolge und ORKG-004-Implementierungsplan
 - Experimenteller, begrenzter Read-only-Paper-Adapter mit Pagination und Rohdatenübergabe
+- Selbstgehosteten Renovate-GitHub-Action-Workflow mit manueller Dry-Run- und
+  zeitgesteuerter PR-Erstellung vorbereitet; eigene GitHub App erforderlich
+- Manueller ORKG-Titelsuchlauf mit zeitlich begrenztem JSON-Artefakt vorbereitet
 
 ### Fixed
 
