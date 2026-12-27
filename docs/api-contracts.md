@@ -50,6 +50,16 @@ Schreibmethoden. Client per `async with` schließen. Er wird nicht automatisch
 von der API gestartet und implementiert nicht den älteren Mock-Vertrag
 `OrkgClient`: Seine Rückgabe enthält bewusst Pagination und Rohdaten.
 
+### Manueller Recherchelauf
+
+`python -m orkg_system.workflows.manual_research` führt eine Titelsuche auf
+Seite 1 mit maximal 20 Treffern aus und schreibt ein versioniertes JSON-Artefakt.
+Suchtext, Quelle, Abrufzeit, ORKG-ID und optionale DOI bleiben nachvollziehbar;
+die Rohantwort ist nicht enthalten. Treffer sind ungeprüft und nicht vollständig;
+eine Relevanzbewertung findet nicht statt. Der GitHub-Workflow ist ausschließlich
+manuell auslösbar, bei Fehlern wird kein Artefakt hochgeladen. Details und offene
+Rechtefragen: `docs/tickets/ORKG-019-manual-research.md`.
+
 ## Relevance Service
 
 ```python

@@ -39,6 +39,16 @@ werden. Keine Migration oder Löschung ohne Review und Freigabe.
 5. Ursache, Behebung, Tests und Freigabe dokumentieren.
 6. Rollback oder Korrektur erst nach bestätigtem Plan ausführen.
 
+## Manueller ORKG-Suchlauf
+
+Der GitHub-Workflow `Manual ORKG research` wird nach Merge auf den Default-Branch
+über Actions → Run workflow manuell gestartet. Der Eingabetext ist eine
+öffentliche Titelsuche, kein vertraulicher Inhalt; eine Seite mit höchstens 20
+Treffern wird gelesen. Bei Erfolg ist ein JSON-Artefakt sieben Tage verfügbar.
+Kein Scheduler und kein E-Mail-Versand sind implementiert. Zugriffsrechte,
+Datenschutz, Lizenz und Attribution der gespeicherten Metadaten sind vor
+Nutzung zu prüfen. Keinen produktiven oder dauerhaften Betrieb daraus ableiten.
+
 ## Produktions-Gate
 
 Produktion ist blockiert, bis Produktspezifikation, Architektur- und

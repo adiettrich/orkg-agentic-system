@@ -22,6 +22,9 @@ Priorität: `P0` blockiert fachliche Entwicklung, `P1` benötigt vor Pilot,
 | ORKG-015 | P1 | OpenAlex-Quelle anbinden | Kosten-/API-/Lizenzprüfung, begrenzter Read-only-Adapter und Mocktests | ORKG-001, ORKG-002, ORKG-003 |
 | ORKG-016 | P1 | Quellenübergreifende Zuordnung | IDs und Versionen getrennt nachweisen; unsichere Dubletten nicht automatisch zusammenführen | ORKG-004, ORKG-014, ORKG-015 |
 | ORKG-017 | P1 | Relevanz-Prototyp vergleichen | austauschbare LLM-Bewertung und Regelbaseline; menschlich bewertete Stichprobe und Kostenvergleich | ORKG-007, ORKG-008, ORKG-016 |
+| ORKG-018 | P1 | Renovate vorbereiten | Konfiguration validiert, Updates als Review-PRs, Betrieb dokumentiert | [Ticket](tickets/ORKG-018-renovate.md); ORKG-011 |
+| ORKG-019 | P1 | Manuellen ORKG-Leselauf vorbereiten | begrenzte Titelsuche, JSON-Artefakt, Mocktests und manuelle Auslösung | [Ticket](tickets/ORKG-019-manual-research.md); ORKG-004 |
+| ORKG-020 | P1 | Ergebnisse per E-Mail bereitstellen | Maildienst auswählen; Versand, Zugriff, Datenschutz und Fehlermeldung separat spezifizieren | ORKG-019 |
 
 ## Ticket-Arbeitsprodukt
 

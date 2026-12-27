@@ -68,6 +68,37 @@ Speicherung, Relevanzbewertung oder Anbindung an arXiv/OpenAlex.
 Das Projektverzeichnis ist die Git-Repositorywurzel. Die GitHub-Workflows liegen
 unter `.github/workflows/`; eine erfolgreiche Ausführung ist noch nicht bestätigt.
 
+## Manueller ORKG-Suchlauf
+
+Der Workflow **Manual ORKG research** kann nach dem Merge auf GitHub unter
+**Actions → Manual ORKG research → Run workflow** gestartet werden. Er sucht
+im ORKG-Papertitel, ruft maximal 20 Treffer von genau einer Seite ab und stellt
+die ungeprüften Metadaten für sieben Tage als JSON-Artefakt bereit. Er erstellt
+keine Relevanzbewertung und speichert keine ORKG-Rohantwort. E-Mail-Versand
+ist noch nicht implementiert; der Maildienst wird später ausgewählt.
+
+Vor einer echten Ausführung müssen GitHub-Artefaktzugriff, Datenschutz und
+Quellrechte geprüft werden. Ein Live-Test des Adapters steht aus. Technische
+Details: [Ticket ORKG-019](docs/tickets/ORKG-019-manual-research.md).
+
+## Abhängigkeiten mit Renovate
+
+`renovate.json` bereitet Update-PRs für Python-Abhängigkeiten, GitHub Actions
+und Docker-Compose-Images vor. Kein Automerge: Änderungen und CI-Ergebnisse
+müssen geprüft werden. Ein Lockfile gibt es noch nicht; transitive Abhängigkeiten
+sind nicht vollständig abgedeckt. PostgreSQL-Major-Updates benötigen einen
+separaten Migrations- und Backupplan.
+
+Renovate läuft künftig als GitHub Action im eigenen Repository, nicht über die
+Mend-gehostete App. Der Workflow prüft täglich um 05:17 UTC; bei manueller
+Auslösung auf `main` läuft er im schreibfreien Dry-Run-Modus. Der Zeitplan kann
+verzögert ausgeführt werden. Die Action benötigt eine eigene, auf dieses Repo
+beschränkte GitHub App mit Repository-Berechtigungen. Anleitung zu App,
+Variablen, Secrets und Aktivierung: [Ticket ORKG-018](docs/tickets/ORKG-018-renovate.md).
+Der reguläre Lauf kann Branches, Update-PRs und ein Dependency-Dashboard-Issue
+erstellen; GitHub-Benachrichtigungen können per E-Mail informieren. Ohne App und
+Secrets funktioniert der Lauf nicht. Es ist noch kein echter Lauf erfolgt.
+
 ## Statusberichte
 
 Jede Ticketbearbeitung soll einen maschinenlesbaren Reviewbericht nach dem
