@@ -53,6 +53,24 @@ unterstützen, benötigt aber eine Lizenz- und Aktualitätsprüfung.
 - Authentifizierung darf nur aus Secret-Konfiguration erfolgen.
 - Ein Write-Adapter wird nicht implementiert, bevor ADR-0006 freigegeben ist.
 
+## Konkretisierung ORKG-004 (Proposed)
+
+Für einen experimentellen Prototyp wird der öffentliche REST-Paper-Endpunkt
+`https://orkg.org/api/papers` read-only genutzt. Eine Operation lädt eine Seite
+oder ein Paper und übergibt die Rohantwort temporär an den Aufrufer. Kein
+Persistenz- oder Archivierungsmechanismus ist implementiert. Der neue
+Paper-Vertrag mit Pagination und Rohdaten ergänzt den älteren Mock-Vertrag,
+statt Informationen durch eine reine Ressourcenliste zu verlieren.
+
+`httpx` wird von der Entwicklungs- in die Laufzeitabhängigkeit verschoben,
+da der asynchrone HTTP-Adapter sie benötigt; die bestehende Versionsgrenze
+bleibt unverändert. Zugriffe erfolgen nur nach expliziter Client-Erstellung,
+ohne Credentials und Redirects. Tests nutzen HTTP-Mocks. Diese Konkretisierung
+ist keine Produktionsfreigabe und kein Beschluss über SPARQL, Dump oder
+Archivierung. Quelle: [ORKG OpenAPI](https://orkg.org/api/),
+[Nutzungsbedingungen](https://orkg.org/page/terms-of-use),
+[Lizenz](https://orkg.org/page/license) (insbesondere Drittquellenausnahmen).
+
 ## Offene Punkte
 
 - aktueller offizieller API-Endpunkt und API-Version

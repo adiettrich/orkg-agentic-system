@@ -43,10 +43,28 @@ sind noch nicht belegt.
 
 ## Forschungsbereich und Kategorien
 
-Der konkrete Forschungsbereich und die verbindliche Taxonomie sind **offen**.
-Sie müssen vor einer fachlichen Implementierung durch Domänenverantwortliche
-bestätigt werden. Das System muss Taxonomien versionieren und darf Kategorien
-nicht stillschweigend verändern.
+Das erste Interessenprofil umfasst LLM-gestütztes Knowledge-Graph Question
+Answering und Knowledge Management, RDF-Wissensgraphen sowie LLM-Tools und
+MCP. Die erste Anwendung ist eine breite Themenrecherche mit begründeten,
+unsicheren Relevanzvorschlägen. Eine Suche anhand einer konkreten
+Problembeschreibung ist als spätere Erweiterung vorgesehen.
+
+Eine verbindliche Taxonomie und detaillierte Relevanzkriterien sind **offen**.
+Das System muss Taxonomien versionieren und darf Kategorien nicht
+stillschweigend verändern.
+
+## Vorgesehene Quellen und Bewertung
+
+ORKG und arXiv sind für die erste Recherche vorgesehen; OpenAlex soll als
+breiterer Index folgen. Semantic Scholar und weitere Quellen sind optionale
+spätere Ergänzungen. Die Quellenabdeckung ist nicht vollständig garantiert.
+Zugriffsbedingungen und Lizenzen sind vor der jeweiligen Integration zu prüfen.
+
+Die Relevanzbewertung soll als Vorschlag durch ein austauschbares LLM erfolgen,
+mit einer einfachen regelbasierten Vergleichsbasis. Ein Decision Model kann
+später auf demselben menschlich bewerteten Datensatz verglichen werden.
+Modell und Anbieter sind offen; Ergebnisse sind keine fachlich bestätigten
+Tatsachen. Fehlende Daten und Unsicherheit bleiben sichtbar.
 
 ## Funktionale Anforderungen (vorläufig)
 
@@ -98,7 +116,7 @@ Archivieren oder Weiterverarbeiten aktueller Daten verifiziert werden.
 
 ## Offene Entscheidungen
 
-1. Forschungsdomäne und Taxonomie.
+1. Verbindliche Taxonomie und Relevanzkriterien für das beschriebene Interessenprofil.
 2. ORKG-Zugriffsweg, Authentifizierung und zulässige Archivierung.
 3. Orchestrierungsframework und Betriebsmodell.
 4. LLM-Anbieter, Modelle und Datenresidenz.

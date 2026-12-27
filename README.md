@@ -52,7 +52,21 @@ docker compose up -d postgres
 - `.env` und andere Secret-Dateien werden nicht versioniert.
 - ORKG-Schreibzugriffe sind standardmäßig deaktiviert.
 - Externe und irreversible Aktionen benötigen eine explizite Freigabe.
-- Der Entwicklungsstand verwendet ausschließlich Test- und Mockdaten.
+- Automatisierte Tests verwenden ausschließlich Test- und Mockdaten. Der experimentelle
+  Paper-Adapter kann nach expliziter Instanziierung öffentliche ORKG-Daten lesen;
+  er ist noch nicht in API oder Workflow eingebunden.
+
+## Experimenteller ORKG-Paper-Adapter
+
+`OrkgPaperClient` bietet einzelne, begrenzte Titel-Suchseiten und Einzelabrufe.
+Der Vertrag, Einschränkungen und Umgang mit Rohdaten stehen in den
+[API-Verträgen](docs/api-contracts.md). Noch keine automatische Recherche,
+Speicherung, Relevanzbewertung oder Anbindung an arXiv/OpenAlex.
+
+## CI im aktuellen Checkout
+
+Das Projektverzeichnis ist die Git-Repositorywurzel. Die GitHub-Workflows liegen
+unter `.github/workflows/`; eine erfolgreiche Ausführung ist noch nicht bestätigt.
 
 ## Statusberichte
 

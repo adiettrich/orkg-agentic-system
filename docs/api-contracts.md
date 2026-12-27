@@ -22,6 +22,34 @@ Anforderungen:
 - Rohdaten und Response-Metadaten nicht unbemerkt verwerfen
 - Schreibmethoden nicht im Read-only-Vertrag anbieten
 
+### Experimenteller Paper-Adapter
+
+`OrkgPaperClient.search_papers(SearchQuery)` liefert genau **eine** Seite als
+`PaperPage` mit Ressourcen, einbasierter Seitennummer, serverseitiger
+Seitengröße, Gesamtzahl, Seitenzahl, `has_next` und temporären Rohdaten.
+ORKG kann die angefragte Seitengröße reduzieren: Beim Weiterblättern muss der
+Aufrufer die zurückgegebene Größe übernehmen; eine Reduktion ab Seite 2 kann
+den Seiten-Offset verschieben, ein Lauf muss dann mit der neuen Größe neu
+beginnen. Datenänderungen zwischen
+Anfragen können trotzdem Lücken oder Duplikate erzeugen.
+`get_paper(id)` liefert `PaperResult` mit einer Ressource und Rohantwort.
+Die Rohantwort ist nicht archiviert; sie enthält Bytes, Anfrage-URL, Zeitpunkt,
+Status und Content-Type und muss vor Speicherung auf Datenschutz und Lizenz
+geprüft werden. Bei ungültigen, vollständig gelesenen Daten wird die Seite vollständig abgelehnt
+und die Rohantwort an `OrkgResponseError.raw` zur Prüfung übergeben. Bei zu
+großen oder komprimierten Antworten stehen keine vollständigen Rohdaten zur
+Verfügung; HTTP-Fehlerantworten werden derzeit nicht ausgelesen oder übergeben.
+Fehlende Titel, mehrere DOIs oder ungültige URLs werden nicht stillschweigend
+ergänzt.
+
+Pro Operation entstehen höchstens `max_retries + 1` GET-Requests. Timeout,
+Backoff und Rate Limit gelten pro Client-Instanz; kein verteilter Rate Limiter,
+keine globale Suchlaufbegrenzung. `Retry-After` wird respektiert; übersteigt es
+das Wartebudget, bricht der Adapter ab. Keine Redirects, Tokens oder
+Schreibmethoden. Client per `async with` schließen. Er wird nicht automatisch
+von der API gestartet und implementiert nicht den älteren Mock-Vertrag
+`OrkgClient`: Seine Rückgabe enthält bewusst Pagination und Rohdaten.
+
 ## Relevance Service
 
 ```python

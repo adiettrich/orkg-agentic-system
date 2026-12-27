@@ -3,6 +3,7 @@
 - Ticket: Bootstrap
 - Status: ready_for_review
 - Datum: 2025-02-14
+- Projektpfad: `orkg-agentic-system/` (unabhängig von `ValleyLab/` als Projektwurzel)
 
 ## Dateien und Artefakte
 
