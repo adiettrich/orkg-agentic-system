@@ -13,6 +13,14 @@ festgehalten.
   Klassifikationen und Agentennachrichten
 - typisierte ORKG-Adapter-Schnittstelle mit sicherem Read-only-Mock
 - CI-Prüfungen für Linting, Typprüfung und Tests
+- Entwurf für Themenprofil, Quellenreihenfolge und ORKG-004-Implementierungsplan
+- Experimenteller, begrenzter Read-only-Paper-Adapter mit Pagination und Rohdatenübergabe
+
+### Fixed
+
+- `Retry-After` mit führenden Nullen korrekt interpretieren.
+- CI-Konfiguration auf das eigenständige Projekt-Repository ausrichten;
+  erfolgreiche Ausführung ist noch nicht nachgewiesen.
 
 ### Open
 

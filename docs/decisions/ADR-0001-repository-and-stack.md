@@ -46,6 +46,13 @@ Versionierbarkeit. Docker Compose reduziert lokale Infrastrukturabweichungen.
   Anbieter fest.
 - Build-/Lockfile-Strategie und Produktionshosting sind weiter zu präzisieren.
 
+## CI-Verzeichnis im aktuellen Checkout
+
+Das eigenständige Git-Repository liegt in `orkg-agentic-system`; die Workflows
+liegen dort unter `.github/workflows/`. Die Dateien sind für eine Projektwurzel
+ohne zusätzliches Unterverzeichnis konfiguriert. Die Korrektur muss noch
+committet und gepusht werden; eine tatsächliche CI-Ausführung ist nicht belegt.
+
 ## Offene Punkte
 
 - genaue Python-/Dependency-Pinning- und Lockfile-Strategie
