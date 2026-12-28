@@ -49,6 +49,36 @@ Kein Scheduler und kein E-Mail-Versand sind implementiert. Zugriffsrechte,
 Datenschutz, Lizenz und Attribution der gespeicherten Metadaten sind vor
 Nutzung zu prüfen. Keinen produktiven oder dauerhaften Betrieb daraus ableiten.
 
+## Experimenteller arXiv-Adapter
+
+Der Adapter startet nicht automatisch. Er sucht eine Phrase in Titel/Abstract,
+liest maximal eine Seite und speichert nichts. Kein paralleler Betrieb mehrerer
+arXiv-Nutzer über kontrollierte Maschinen/Prozesse: Die [arXiv-API-Bedingungen](https://info.arxiv.org/help/api/tou.html)
+verlangen global mindestens drei Sekunden Abstand und eine Verbindung; das
+kann der Adapter nur innerhalb seiner eigenen Instanz durchsetzen. Auch bei
+sequenziellem Clientwechsel oder Neustart muss der Betreiber den Abstand
+sicherstellen. Es gibt keinen Cache. Ein einzelner, manuell gestarteter
+Smoke-Test ist mit `.venv/bin/python -m orkg_system.workflows.arxiv_smoke`
+möglich; er erzeugt weder eine Relevanzbewertung noch eine Datei. Keine
+Automatisierung oder Speicherung ohne zusätzliche Prüfung von Rechte-,
+Datenschutz- und Retentionvorgaben.
+
+## Manueller Kandidatenlauf mit drei Quellen
+
+`.venv/bin/python -m orkg_system.workflows.candidate_research` startet einen
+interaktiven lokalen Lauf. Die Forschungsbeschreibung bleibt lokal; die getrennte
+Suchphrase wird öffentlich an ORKG, arXiv und OpenAlex übermittelt. Ausgabe nur am Terminal;
+mit `--output ergebnisse.json` entsteht optional eine neue lokale Datei im
+bestehenden, nutzereigenen Verzeichnis ohne Gruppen-/Andere-Schreibrecht; ACLs
+und Rechte der übergeordneten Verzeichnisse muss der Betreiber prüfen.
+Enthaltene Abstracts und Eingaben können sensibel sein;
+Rechte, Zugriff und Löschung vor Speicherung oder Weitergabe prüfen. Keine
+Relevanzbewertung, kein Modell und keine Volltexte. Laufbedingungen und globale
+arXiv-Beschränkung: [ORKG-022](tickets/ORKG-022-manual-multisource.md).
+OpenAlex verwendet ohne API-Key ein gemeinsames Netzwerk-Tagesbudget; dessen
+Frequenz- und Budgetgrenzen sind ebenfalls durch den Betreiber zu koordinieren.
+Quellenrechte und Kosten können sich ändern: [ORKG-015](tickets/ORKG-015-openalex.md).
+
 ## Produktions-Gate
 
 Produktion ist blockiert, bis Produktspezifikation, Architektur- und
