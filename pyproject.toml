@@ -13,7 +13,7 @@ authors = [{ name = "ORKG Agentic System contributors" }]
 dependencies = [
   "fastapi>=0.169.0,<1.0",
   "httpx>=0.29.0,<1.0",
-  "pydantic>=2.9,<3.0",
+  "pydantic>=2.14.4,<3.0",
   "pydantic-settings>=2.6,<3.0",
 ]
 
