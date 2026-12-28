@@ -35,7 +35,11 @@ class OrkgResponseError(OrkgClientError):
 
 
 class OrkgRateLimitError(OrkgClientError):
-    """The server's retry delay exceeds the local wait budget."""
+    """Rate limit or server cooldown; unknown delays are represented by None."""
+
+    def __init__(self, message: str, retry_after_seconds: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after_seconds = retry_after_seconds
 
 
 @dataclass(frozen=True)
@@ -155,6 +159,9 @@ class OrkgPaperClient:
 
     Each operation reads exactly one page or paper, with at most max_retries + 1
     requests. Rate limiting and server cooldown apply across this instance.
+    An unknown server cooldown blocks this instance permanently. Closing and
+    recreating it does not establish that another request is safe; the operator
+    must first resolve the server's requirements across all clients.
     """
 
     def __init__(
@@ -203,6 +210,7 @@ class OrkgPaperClient:
         self._interval = 1 / requests_per_second
         self._max_wait = max_wait_seconds
         self._next_request = 0.0
+        self._server_cooldown_until: float | None = None
         self._lock = asyncio.Lock()
 
     async def __aenter__(self) -> "OrkgPaperClient":
@@ -277,9 +285,14 @@ class OrkgPaperClient:
             for attempt in range(self._max_retries + 1):
                 wait = max(0.0, self._next_request - time.monotonic())
                 if wait > self._max_wait:
-                    raise OrkgRateLimitError("ORKG cooldown exceeds local wait budget")
+                    remaining = (
+                        max(0.0, self._server_cooldown_until - time.monotonic())
+                        if self._server_cooldown_until is not None else None
+                    )
+                    raise OrkgRateLimitError("ORKG cooldown exceeds local wait budget", remaining)
                 if wait:
                     await asyncio.sleep(wait)
+                self._server_cooldown_until = None
                 self._next_request = time.monotonic() + self._interval
                 try:
                     async with asyncio.timeout(self._timeout):
@@ -310,11 +323,26 @@ class OrkgPaperClient:
                     raise OrkgNotFoundError("ORKG paper not found")
                 if status == 429 or status in (500, 502, 503, 504):
                     server_delay = _retry_after(retry_header)
+                    # Unknown cooldowns must not become an implicit one-second retry.
+                    if (retry_header is not None and server_delay is None) or (
+                        status in (429, 503) and server_delay is None
+                    ) or (server_delay is not None and not math.isfinite(server_delay)):
+                        self._next_request = math.inf
+                        self._server_cooldown_until = None
+                        raise OrkgRateLimitError(f"ORKG returned HTTP {status}; cooldown unknown")
                     delay = max(float(2**attempt), server_delay or 0.0)
-                    self._next_request = max(self._next_request, time.monotonic() + delay)
+                    now = time.monotonic()
+                    self._next_request = max(self._next_request, now + delay)
+                    self._server_cooldown_until = (
+                        now + server_delay if server_delay is not None else None
+                    )
                     if delay > self._max_wait:
-                        raise OrkgRateLimitError("ORKG retry delay exceeds local wait budget")
+                        raise OrkgRateLimitError(
+                            "ORKG retry delay exceeds local wait budget", server_delay
+                        )
                     if attempt < self._max_retries:
                         continue
+                    if status in (429, 503) or server_delay is not None:
+                        raise OrkgRateLimitError(f"ORKG returned HTTP {status}", server_delay)
                 raise OrkgClientError(f"ORKG returned HTTP {status}")
         raise OrkgClientError("ORKG retry budget exhausted")  # defensive

@@ -29,6 +29,7 @@ Priorität: `P0` blockiert fachliche Entwicklung, `P1` benötigt vor Pilot,
 | ORKG-022 | P1 | Manuellen Kandidatenlauf vorbereiten | ORKG und arXiv bounded, getrennte IDs, expliziter Bewertungsstatus und Mocktests | [Ticket](tickets/ORKG-022-manual-multisource.md); ORKG-004, ORKG-014 |
 | ORKG-023 | P1 | Quellenbezogene Zeitfenster | optionale Daten, unbestimmte Fälle und Quellenlimits getestet | [Ticket](tickets/ORKG-023-zeitfenster.md); ORKG-014, ORKG-015 |
 | ORKG-024 | P1 | Crossref und Semantic Scholar | separate Adapter mit Rechte-/Budgetprüfung, Herkunft und Mocktests | [Ticket](tickets/ORKG-024-zusaetzliche-quellen.md); ORKG-015 |
+| ORKG-025 | P1 | Manueller GitHub-Drei-Quellen-Lauf | manueller Dispatch, begrenztes Metadatenartefakt und Mocktests | [Ticket](tickets/ORKG-025-github-candidate-research.md); ORKG-022 |
 
 ## Ticket-Arbeitsprodukt
 

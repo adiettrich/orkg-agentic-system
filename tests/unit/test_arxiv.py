@@ -1,5 +1,7 @@
 import asyncio
-from datetime import UTC, datetime
+import traceback
+from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
 from typing import Any
 
 import httpx
@@ -163,7 +165,8 @@ async def test_rate_limit_and_concurrent_requests(monkeypatch: pytest.MonkeyPatc
     assert calls == [100.0, 103.0] and sleeps == [3.0]
 
 
-async def test_retry_and_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("status", [429, 503])
+async def test_retry_and_retry_after(status: int, monkeypatch: pytest.MonkeyPatch) -> None:
     now = 100.0
     calls: list[float] = []
 
@@ -177,7 +180,7 @@ async def test_retry_and_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
     def handler(_: httpx.Request) -> httpx.Response:
         calls.append(now)
         if len(calls) == 1:
-            return httpx.Response(429, headers={"Retry-After": "5"})
+            return httpx.Response(status, headers={"Retry-After": "5"})
         return httpx.Response(200, text=feed())
 
     async with make_client(handler) as client:
@@ -219,6 +222,131 @@ async def test_compressed_and_oversized_response() -> None:
     async with make_client(lambda _: httpx.Response(200, content=b"a" * 2_000_001)) as c:
         with pytest.raises(ArxivResponseError, match="large"):
             await c.search_papers("graph")
+
+
+@pytest.mark.parametrize("status", [429, 503, 500, 502, 504])
+@pytest.mark.parametrize(("header", "expected"), [
+    ("0", 0.0), ("5", 5.0), ("9" * 30, None), ("malformed-SECRET", None),
+    ("Wed, 01 Jan 2020 00:00:00 GMT", 0.0),
+])
+async def test_zero_retry_propagates_sanitized_cooldown(
+    status: int, header: str, expected: float | None,
+) -> None:
+    requests = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal requests
+        requests += 1
+        return httpx.Response(status, headers={"Retry-After": header}, text="BODY-SECRET")
+
+    async with make_client(handler, max_retries=0) as client:
+        with pytest.raises(ArxivRateLimitError) as exc:
+            await client.search_papers("graph")
+    assert isinstance(exc.value, ArxivError)
+    assert exc.value.retry_after_seconds == expected
+    assert requests == 1
+    assert "SECRET" not in "".join(traceback.format_exception(exc.value))
+
+
+async def test_future_http_date_cooldown() -> None:
+    header = format_datetime(datetime.now(UTC) + timedelta(seconds=60))
+    async with make_client(
+        lambda _: httpx.Response(503, headers={"Retry-After": header}), max_retries=0,
+    ) as client:
+        with pytest.raises(ArxivRateLimitError) as exc:
+            await client.search_papers("graph")
+    assert exc.value.retry_after_seconds is not None
+    assert 58 <= exc.value.retry_after_seconds <= 60
+
+
+@pytest.mark.parametrize(("status", "header"), [
+    (429, None), (503, None),
+    *((status, header) for status in (429, 503, 500, 502, 504)
+      for header in ("", "bad-SECRET", "9" * 30)),
+])
+@pytest.mark.parametrize("max_retries", [0, 2])
+async def test_unknown_cooldown_never_implicitly_retries(
+    status: int, header: str | None, max_retries: int, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    requests = 0
+    now = 100.0
+    monkeypatch.setattr("orkg_system.adapters.arxiv.time.monotonic", lambda: now)
+
+    async def no_sleep(_: float) -> None:
+        pytest.fail("unknown cooldown must not be retried or slept away")
+
+    monkeypatch.setattr("orkg_system.adapters.arxiv.asyncio.sleep", no_sleep)
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal requests
+        requests += 1
+        if requests > 1:
+            return httpx.Response(200, text=feed())
+        return httpx.Response(status, headers={"Retry-After": header} if header is not None else {})
+
+    async with make_client(handler, max_retries=max_retries) as client:
+        with pytest.raises(ArxivRateLimitError) as exc:
+            await client.search_papers("graph")
+        assert exc.value.retry_after_seconds is None
+        now += 1_000_000
+        with pytest.raises(ArxivRateLimitError) as reused:
+            await client.search_papers("rdf")
+        assert reused.value.retry_after_seconds is None
+    assert requests == 1
+    # Recreation clears only local state; real callers must first resolve the server's policy.
+    async with make_client(handler, max_retries=max_retries) as fresh:
+        await fresh.search_papers("graph")
+    assert requests == 2
+
+
+@pytest.mark.parametrize("status", [500, 502, 504])
+async def test_other_server_errors_without_header_still_retry(
+    status: int, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = 100.0
+    calls: list[float] = []
+
+    async def sleep(delay: float) -> None:
+        nonlocal now
+        now += delay
+
+    monkeypatch.setattr("orkg_system.adapters.arxiv.time.monotonic", lambda: now)
+    monkeypatch.setattr("orkg_system.adapters.arxiv.asyncio.sleep", sleep)
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        calls.append(now)
+        return httpx.Response(status) if len(calls) == 1 else httpx.Response(200, text=feed())
+
+    async with make_client(handler) as client:
+        await client.search_papers("graph")
+    assert calls == [100.0, 103.0]
+
+
+@pytest.mark.parametrize("status", [429, 503])
+async def test_server_cooldown_exceeds_budget_without_sleep_or_second_request(status: int) -> None:
+    requests = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal requests
+        requests += 1
+        return httpx.Response(status, headers={"Retry-After": "120"})
+
+    async with make_client(handler, max_retries=2, max_wait_seconds=2) as client:
+        with pytest.raises(ArxivRateLimitError) as first:
+            await client.search_papers("graph")
+        assert first.value.retry_after_seconds == 120
+        with pytest.raises(ArxivRateLimitError) as second:
+            await client.search_papers("graph")
+        assert second.value.retry_after_seconds is not None
+        assert 119 <= second.value.retry_after_seconds <= 120
+    assert requests == 1
+
+
+async def test_503_without_header_is_unknown_at_exhaustion() -> None:
+    async with make_client(lambda _: httpx.Response(503), max_retries=0) as client:
+        with pytest.raises(ArxivRateLimitError) as exc:
+            await client.search_papers("graph")
+    assert exc.value.retry_after_seconds is None
 
 
 def test_retry_after_parser() -> None:

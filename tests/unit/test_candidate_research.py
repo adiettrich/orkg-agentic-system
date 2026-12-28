@@ -1,6 +1,8 @@
 """Offline workflow tests, including real adapters behind HTTP mock transports."""
 
 import json
+from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -64,16 +66,19 @@ class MockSources:
         self.arxiv_status = arxiv_status
         self.openalex_status = openalex_status
         self.openalex_data = openalex_json()
+        self.orkg_headers: dict[str, str] = {}
+        self.arxiv_headers: dict[str, str] = {}
         self.openalex_headers: dict[str, str] = {}
         self.settings: list[tuple[str, dict[str, Any]]] = []
 
     def _handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         if request.url.host == "orkg.org":
-            return httpx.Response(self.orkg_status, json=orkg_json())
+            return httpx.Response(self.orkg_status, json=orkg_json(), headers=self.orkg_headers)
         if request.url.host == "export.arxiv.org":
             return httpx.Response(
-                self.arxiv_status, text=_FEED if self.arxiv_status == 200 else "SECRET"
+                self.arxiv_status, text=_FEED if self.arxiv_status == 200 else "SECRET",
+                headers=self.arxiv_headers,
             )
         if request.url.host == "api.openalex.org":
             if self.openalex_status != 200:
@@ -454,25 +459,29 @@ def test_rate_limit_aborts_and_warns_operator(
     assert "nicht unmittelbar erneut starten" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("status", [429, 503])
 @pytest.mark.parametrize(("header", "expected"), [
     ("4", "4 Sekunden"), ("86401", "mehr als 86400 Sekunden"),
     ("9999999999999999999999999", "unbekannt"), ("invalid-SECRET", "unbekannt"),
     (None, "unbekannt"),
 ])
-def test_openalex_429_cooldown_is_sanitized_and_discards_all(
-    header: str | None, expected: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+def test_openalex_cooldown_is_sanitized_and_discards_all(
+    status: int, header: str | None, expected: str, tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
     output = tmp_path / "result.json"
     inputs(monkeypatch, _DESCRIPTION, _PHRASE)
-    mock = MockSources(openalex_status=429)
+    mock = MockSources(openalex_status=status)
     if header is not None:
         mock.openalex_headers["Retry-After"] = header
     assert mock.main(["--output", str(output)]) == 1
     captured = capsys.readouterr()
     assert len(mock.requests) == 3 and not list(tmp_path.iterdir())
+    assert mock.settings[-1] == ("openalex", {"max_retries": 0})
     assert f"Server-Wartezeit: {expected}" in captured.err
     assert "Nicht unmittelbar erneut starten" in captured.err
+    if expected == "unbekannt":
+        assert "nicht erneut starten, bevor" in captured.err
     assert "SECRET" not in captured.out + captured.err
     assert "Fixture" not in captured.out + captured.err
 
@@ -497,6 +506,78 @@ def test_openalex_cooldown_exception_rounds_and_handles_unknown(
     assert len(mock.requests) == 2 and not list(tmp_path.iterdir())
     assert f"Server-Wartezeit: {expected}" in captured.err
     assert "SECRET" not in captured.out + captured.err
+
+
+@pytest.mark.parametrize(("source", "status", "header", "expected"), [
+    (source, status, header, expected)
+    for source in ("ORKG", "arXiv")
+    for status in (429, 503)
+    for header, expected in [
+        ("0", "0 Sekunden"), ("5", "5 Sekunden"),
+        ("9999999999999999999999999", "unbekannt"),
+        ("invalid-SECRET", "unbekannt"), (None, "unbekannt"),
+        ("Wed, 01 Jan 2020 00:00:00 GMT", "0 Sekunden"),
+    ]
+])
+def test_orkg_arxiv_cooldown_cli_is_sanitized_and_aborts(
+    source: str, status: int, header: str | None, expected: str, tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    mock = MockSources(orkg_status=status if source == "ORKG" else 200,
+                       arxiv_status=status if source == "arXiv" else 200)
+    if header is not None:
+        (mock.orkg_headers if source == "ORKG" else mock.arxiv_headers)["Retry-After"] = header
+    inputs(monkeypatch, _DESCRIPTION, _PHRASE)
+    assert mock.main(["--output", str(tmp_path / "result.json")]) == 1
+    captured = capsys.readouterr()
+    assert len(mock.requests) == (1 if source == "ORKG" else 2)
+    assert not list(tmp_path.iterdir())
+    assert f"{source}-Abfrage fehlgeschlagen" in captured.err
+    assert f"Server-Wartezeit: {expected}" in captured.err
+    assert "nicht unmittelbar erneut starten" in captured.err.lower()
+    assert "SECRET" not in captured.out + captured.err
+    if expected == "unbekannt":
+        assert "nicht erneut starten, bevor" in captured.err
+
+
+@pytest.mark.parametrize("source", ["ORKG", "arXiv"])
+@pytest.mark.parametrize("status", [429, 503])
+@pytest.mark.parametrize("header", [None, "invalid-SECRET"])
+async def test_research_error_contains_unknown_server_delay(
+    source: str, status: int, header: str | None,
+) -> None:
+    mock = MockSources(orkg_status=status if source == "ORKG" else 200,
+                       arxiv_status=status if source == "arXiv" else 200)
+    if header is not None:
+        (mock.orkg_headers if source == "ORKG" else mock.arxiv_headers)["Retry-After"] = header
+    with pytest.raises(workflow.ResearchError) as exc:
+        await workflow.research_candidates(
+            _DESCRIPTION, _PHRASE, orkg_factory=mock.orkg, arxiv_factory=mock.arxiv,
+            openalex_factory=mock.openalex,
+        )
+    assert exc.value.source == source and exc.value.retry_after_seconds is None
+    assert "Server-Wartezeit: unbekannt" in str(exc.value)
+    assert "nicht erneut starten, bevor" in str(exc.value)
+    assert "SECRET" not in str(exc.value)
+    assert len(mock.requests) == (1 if source == "ORKG" else 2)
+
+
+@pytest.mark.parametrize("source", ["ORKG", "arXiv"])
+async def test_research_error_contains_structured_source_and_future_delay(source: str) -> None:
+    mock = MockSources(orkg_status=503 if source == "ORKG" else 200,
+                       arxiv_status=503 if source == "arXiv" else 200)
+    header = format_datetime(datetime.now(UTC) + timedelta(seconds=60))
+    (mock.orkg_headers if source == "ORKG" else mock.arxiv_headers)["Retry-After"] = header
+    with pytest.raises(workflow.ResearchError) as exc:
+        await workflow.research_candidates(
+            _DESCRIPTION, _PHRASE, orkg_factory=mock.orkg, arxiv_factory=mock.arxiv,
+            openalex_factory=mock.openalex,
+        )
+    assert exc.value.source == source
+    assert exc.value.retry_after_seconds is not None
+    assert 58 <= exc.value.retry_after_seconds <= 60
+    assert "Server-Wartezeit: " in str(exc.value) and header not in str(exc.value)
+    assert len(mock.requests) == (1 if source == "ORKG" else 2)
 
 
 def test_help_is_offline(capsys: pytest.CaptureFixture[str]) -> None:

@@ -79,6 +79,21 @@ OpenAlex verwendet ohne API-Key ein gemeinsames Netzwerk-Tagesbudget; dessen
 Frequenz- und Budgetgrenzen sind ebenfalls durch den Betreiber zu koordinieren.
 Quellenrechte und Kosten können sich ändern: [ORKG-015](tickets/ORKG-015-openalex.md).
 
+## Manueller GitHub-Kandidatenlauf
+
+Nach Merge: Actions → `Manual candidate research` → `Run workflow`. Nur öffentliche
+englische Suchphrasen eingeben; GitHub-Eingaben und Logs sind repositoryabhängig
+sichtbar. Bei Erfolg wird ein Metadaten-JSON für sieben Tage hochgeladen, ohne
+Abstracts, Rohantworten, Forschungsbeschreibung oder ORKG-Publikationslinks.
+Titel und Autoren sind untrusted und können sensible Daten enthalten. Zugriffsrechte,
+Datenschutz, Quellenrechte und Lizenz vor realem Lauf prüfen. Concurrency im
+Repository ersetzt keinen globalen arXiv-Limiter; Betreiber koordinieren alle
+Maschinen und beachten Server-Cooldowns auch zwischen Läufen. Nicht mehrere
+Läufe gleichzeitig starten oder warten lassen: Ein wartender Lauf könnte sofort
+nach einem 429/503 starten. Wartende Läufe stoppen; bei unbekannter Wartezeit
+vor erneutem Lauf Servervorgaben klären. Es gibt keine E-Mail, kein LLM und kein
+Schedule. Ein Live-GitHub-Test steht aus: [ORKG-025](tickets/ORKG-025-github-candidate-research.md).
+
 ## Produktions-Gate
 
 Produktion ist blockiert, bis Produktspezifikation, Architektur- und

@@ -66,8 +66,8 @@ Der Vertrag, Einschränkungen und Umgang mit Rohdaten stehen in den
 ## Experimenteller arXiv-Adapter
 
 `ArxivClient` kann nach expliziter Instanziierung eine Seite mit höchstens 20
-Treffern zu einer Titel-/Abstract-Phrase lesen. Er ist nicht mit dem GitHub-Lauf
-verbunden. Die globale arXiv-Grenze (ein Request je drei Sekunden und eine
+Treffern zu einer Titel-/Abstract-Phrase lesen. Für den manuellen Drei-Quellen-
+GitHub-Lauf ist er ebenfalls vorgesehen. Die globale arXiv-Grenze (ein Request je drei Sekunden und eine
 Verbindung über alle kontrollierten Maschinen) müssen Betreiber selbst
 sicherstellen. [Vertrag und Einschränkungen](docs/api-contracts.md),
 [Ticket](docs/tickets/ORKG-014-arxiv-research.md).
@@ -102,6 +102,19 @@ nachgewiesene 1-USD-Grenze.
 
 Das Projektverzeichnis ist die Git-Repositorywurzel. Die GitHub-Workflows liegen
 unter `.github/workflows/`; eine erfolgreiche Ausführung ist noch nicht bestätigt.
+
+## Manueller Drei-Quellen-Lauf auf GitHub
+
+Nach Merge auf den Default-Branch: **Actions → Manual candidate research → Run
+workflow**. Die eingegebene öffentliche Suchphrase geht an ORKG, arXiv und
+OpenAlex; keine vertraulichen Eingaben. Je Quelle wird höchstens eine Seite mit
+fünf Treffern gelesen, keine automatische Relevanzbewertung durchgeführt. Bei
+Erfolg steht ein JSON-Artefakt sieben Tage zur Verfügung. Es enthält Metadaten,
+aber keine Abstracts, Beschreibungen, Rohantworten oder ORKG-Publikationslinks.
+Titel und Autoren bleiben untrusted und können sensible Inhalte enthalten. Vor
+einem echten Lauf müssen Zugriff, Datenschutz und Quellrechte geklärt sowie globale arXiv-/
+OpenAlex-Rate-Limits auch außerhalb GitHub koordiniert werden. Der vorbereitete
+Workflow wurde noch nicht auf GitHub ausgeführt. [ORKG-025](docs/tickets/ORKG-025-github-candidate-research.md).
 
 ## Manueller ORKG-Suchlauf
 

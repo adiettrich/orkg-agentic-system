@@ -33,7 +33,11 @@ class ArxivResponseError(ArxivError):
 
 
 class ArxivRateLimitError(ArxivError):
-    """The server's cooldown exceeds the local wait budget."""
+    """Rate limit or server cooldown; unknown delays are represented by None."""
+
+    def __init__(self, message: str, retry_after_seconds: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after_seconds = retry_after_seconds
 
 
 @dataclass(frozen=True)
@@ -201,7 +205,12 @@ def _parse(body: bytes, retrieved_at: datetime, requested: int) -> ArxivPage:
 
 
 class ArxivClient:
-    """Single-page search. Per-instance serialization is not a global rate limiter."""
+    """Single-page search. Per-instance serialization is not a global rate limiter.
+
+    An unknown server cooldown blocks this instance permanently. Closing and
+    recreating it does not establish that another request is safe; the operator
+    must first resolve the server's requirements across all clients.
+    """
 
     def __init__(
         self,
@@ -230,6 +239,7 @@ class ArxivClient:
         self._retries = max_retries
         self._max_wait = max_wait_seconds
         self._next_request = 0.0
+        self._server_cooldown_until: float | None = None
         self._lock = asyncio.Lock()
 
     async def __aenter__(self) -> ArxivClient:
@@ -263,9 +273,14 @@ class ArxivClient:
             for attempt in range(self._retries + 1):
                 wait = max(0.0, self._next_request - time.monotonic())
                 if wait > self._max_wait:
-                    raise ArxivRateLimitError("arXiv cooldown exceeds local wait budget")
+                    remaining = (
+                        max(0.0, self._server_cooldown_until - time.monotonic())
+                        if self._server_cooldown_until is not None else None
+                    )
+                    raise ArxivRateLimitError("arXiv cooldown exceeds local wait budget", remaining)
                 if wait:
                     await asyncio.sleep(wait)
+                self._server_cooldown_until = None
                 self._next_request = time.monotonic() + 3.0
                 try:
                     async with asyncio.timeout(self._timeout):
@@ -293,11 +308,26 @@ class ArxivClient:
                     continue
                 if status == 429 or status in (500, 502, 503, 504):
                     server_delay = _delay(retry_after)
+                    # Unknown cooldowns must not become an implicit one-second retry.
+                    if (retry_after is not None and server_delay is None) or (
+                        status in (429, 503) and server_delay is None
+                    ) or (server_delay is not None and not math.isfinite(server_delay)):
+                        self._next_request = math.inf
+                        self._server_cooldown_until = None
+                        raise ArxivRateLimitError(f"arXiv returned HTTP {status}; cooldown unknown")
                     delay = max(float(2**attempt), server_delay or 0.0)
-                    self._next_request = max(self._next_request, time.monotonic() + delay)
+                    now = time.monotonic()
+                    self._next_request = max(self._next_request, now + delay)
+                    self._server_cooldown_until = (
+                        now + server_delay if server_delay is not None else None
+                    )
                     if delay > self._max_wait:
-                        raise ArxivRateLimitError("arXiv retry delay exceeds local wait budget")
+                        raise ArxivRateLimitError(
+                            "arXiv retry delay exceeds local wait budget", server_delay
+                        )
                     if attempt < self._retries:
                         continue
+                    if status in (429, 503) or server_delay is not None:
+                        raise ArxivRateLimitError(f"arXiv returned HTTP {status}", server_delay)
                 raise ArxivError(f"arXiv returned HTTP {status}")
         raise ArxivError("arXiv retry budget exhausted")

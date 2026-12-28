@@ -24,6 +24,8 @@ festgehalten.
 - Manueller ORKG-/arXiv-/OpenAlex-Kandidatenlauf mit separater Suchphrase und
   optionalem lokalem JSON, ohne Relevanzbewertung oder Modellaufruf.
   OpenAlex-Erweiterung ändert den lokalen Ergebnisvertrag auf Version 2.0.
+- Manueller GitHub-Drei-Quellen-Lauf mit separatem Metadatenartefakt vorbereitet;
+  kein LLM und keine Abstracts im Artefakt.
 
 ### Fixed
 

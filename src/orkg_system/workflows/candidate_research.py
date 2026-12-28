@@ -42,7 +42,7 @@ from orkg_system.adapters.arxiv import (
     _identifier,
 )
 from orkg_system.adapters.openalex import OpenAlexClient, OpenAlexPage, OpenAlexRateLimitError
-from orkg_system.adapters.orkg import OrkgPaperClient, PaperPage
+from orkg_system.adapters.orkg import OrkgPaperClient, OrkgRateLimitError, PaperPage
 from orkg_system.domain import SearchQuery
 
 _LIMIT = 5
@@ -252,6 +252,13 @@ class OpenAlexSearch(Protocol):
 class ResearchError(Exception):
     """Sanitized workflow failure; source response data is never exposed."""
 
+    def __init__(
+        self, message: str, *, source: str | None = None, retry_after_seconds: float | None = None
+    ) -> None:
+        super().__init__(message)
+        self.source = source
+        self.retry_after_seconds = retry_after_seconds
+
 
 def _description(value: str) -> str:
     if not isinstance(value, str) or len(value) > _MAX_DESCRIPTION or not value.strip():
@@ -345,15 +352,34 @@ def _arxiv_source(page: ArxivPage, phrase: str) -> SourceResult:
     )
 
 
-def _openalex_cooldown(seconds: float | None) -> str:
-    # Do not echo untrusted headers or compute enormous integers from floats.
+def _sanitized_delay(seconds: float | None) -> float | None:
+    # Never trust arbitrary exception data or echo upstream headers.
     if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or seconds < 0:
-        return "unbekannt"
+        return None
     if isinstance(seconds, float) and not math.isfinite(seconds):
+        return None
+    return seconds
+
+
+def _openalex_cooldown(seconds: float | None) -> str:
+    seconds = _sanitized_delay(seconds)
+    if seconds is None:
         return "unbekannt"
     if seconds > 86_400:
-        return "mehr als 86400 Sekunden"
+        return "mehr als 86400 Sekunden; genaue Wartezeit vor Neustart klären"
     return f"{math.ceil(seconds)} Sekunden"
+
+
+def _cooldown_error(source: str, seconds: float | None) -> ResearchError:
+    seconds = _sanitized_delay(seconds)
+    warning = "Bitte nicht" if source == "arXiv" else "Nicht"
+    return ResearchError(
+        f"{source}-Abfrage fehlgeschlagen; kein Ergebnis erstellt. "
+        f"Server-Wartezeit: {_openalex_cooldown(seconds)}. "
+        f"{warning} unmittelbar erneut starten; globale Koordination und Servervorgaben prüfen. "
+        "Bei unbekannter Wartezeit nicht erneut starten, bevor die Vorgaben geklärt sind.",
+        source=source, retry_after_seconds=seconds,
+    )
 
 
 def _openalex_source(page: OpenAlexPage, phrase: str) -> SourceResult:
@@ -400,17 +426,16 @@ async def research_candidates(
         async with orkg_factory(base_url="https://orkg.org", max_retries=0) as orkg:
             orkg_page = await orkg.search_papers(SearchQuery(text=phrase, page=1, page_size=_LIMIT))
         orkg_result = _orkg_source(orkg_page, phrase)
+    except OrkgRateLimitError as exc:
+        raise _cooldown_error("ORKG", exc.retry_after_seconds) from None
     except Exception:
         raise ResearchError("ORKG-Abfrage fehlgeschlagen; kein Ergebnis erstellt.") from None
     try:
         async with arxiv_factory(max_retries=0) as arxiv:
             arxiv_page = await arxiv.search_papers(phrase, limit=_LIMIT)
         arxiv_result = _arxiv_source(arxiv_page, phrase)
-    except ArxivRateLimitError:
-        raise ResearchError(
-            "arXiv verlangt eine längere Wartezeit; Lauf abgebrochen. "
-            "Nicht unmittelbar erneut starten; Wartezeit und globale Koordination prüfen."
-        ) from None
+    except ArxivRateLimitError as exc:
+        raise _cooldown_error("arXiv", exc.retry_after_seconds) from None
     except Exception:
         raise ResearchError(
             "arXiv-Abfrage fehlgeschlagen; kein Ergebnis erstellt. "
@@ -421,11 +446,7 @@ async def research_candidates(
             openalex_page = await openalex.search_works(phrase, limit=_LIMIT)
         openalex_result = _openalex_source(openalex_page, phrase)
     except OpenAlexRateLimitError as exc:
-        raise ResearchError(
-            "OpenAlex-Ratenlimit oder Server-Wartezeit; kein Ergebnis erstellt. "
-            f"Server-Wartezeit: {_openalex_cooldown(exc.retry_after_seconds)}. "
-            "Nicht unmittelbar erneut starten; globale Koordination und Servervorgaben prüfen."
-        ) from None
+        raise _cooldown_error("OpenAlex", exc.retry_after_seconds) from None
     except Exception:
         raise ResearchError(
             "OpenAlex-Abfrage fehlgeschlagen; kein Ergebnis erstellt. "

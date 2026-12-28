@@ -382,20 +382,81 @@ async def test_retry_limits_and_cooldown(monkeypatch: pytest.MonkeyPatch) -> Non
             await client.search_works("graph")
 
 
-async def test_invalid_retry_after_fails_closed() -> None:
+@pytest.mark.parametrize("status", [429, 503])
+@pytest.mark.parametrize("header", [None, "secret", "", "-1", "9" * 30])
+@pytest.mark.parametrize("max_retries", [0, 2])
+async def test_unknown_cooldown_fails_closed_on_reuse(
+    status: int, header: str | None, max_retries: int, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = 100.0
     calls = 0
+    monkeypatch.setattr("orkg_system.adapters.openalex.time.monotonic", lambda: now)
 
     def handler(_: httpx.Request) -> httpx.Response:
         nonlocal calls
         calls += 1
-        return httpx.Response(429, headers={"Retry-After": "secret"})
+        headers = {"Retry-After": header} if header is not None else {}
+        return httpx.Response(status, headers=headers)
+
+    async with make_client(handler, max_retries=max_retries) as client:
+        with pytest.raises(OpenAlexRateLimitError) as first:
+            await client.search_works("graph")
+        now += 1_000_000
+        with pytest.raises(OpenAlexRateLimitError) as second:
+            await client.search_works("rdf")
+    assert first.value.retry_after_seconds is None
+    assert second.value.retry_after_seconds is None
+    assert "secret" not in str(first.value) + str(second.value)
+    assert calls == 1
+
+
+async def test_503_known_delay_with_retries_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = 100.0
+    calls: list[float] = []
+
+    async def sleep(delay: float) -> None:
+        nonlocal now
+        now += delay
+
+    monkeypatch.setattr("orkg_system.adapters.openalex.time.monotonic", lambda: now)
+    monkeypatch.setattr("orkg_system.adapters.openalex.asyncio.sleep", sleep)
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        calls.append(now)
+        return httpx.Response(503, headers={"Retry-After": "5"})
 
     async with make_client(handler, max_retries=2) as client:
-        with pytest.raises(OpenAlexRateLimitError):
+        with pytest.raises(OpenAlexRateLimitError) as error:
             await client.search_works("graph")
-        with pytest.raises(OpenAlexRateLimitError):
+    assert error.value.retry_after_seconds == 5
+    assert calls == [100.0, 105.0, 110.0]
+
+
+@pytest.mark.parametrize("status", [500, 502, 504])
+async def test_other_server_errors_without_header_keep_bounded_retries(
+    status: int, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = 100.0
+    calls: list[float] = []
+
+    async def sleep(delay: float) -> None:
+        nonlocal now
+        now += delay
+
+    monkeypatch.setattr("orkg_system.adapters.openalex.time.monotonic", lambda: now)
+    monkeypatch.setattr("orkg_system.adapters.openalex.asyncio.sleep", sleep)
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        calls.append(now)
+        return httpx.Response(status)
+
+    async with make_client(handler, max_retries=2) as client:
+        with pytest.raises(OpenAlexError, match=f"HTTP {status}") as error:
             await client.search_works("graph")
-    assert calls == 1
+    assert not isinstance(error.value, OpenAlexRateLimitError)
+    assert calls == [100.0, 101.0, 103.0]
 
 
 def test_retry_after_parser() -> None:

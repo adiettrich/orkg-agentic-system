@@ -45,7 +45,11 @@ ergänzt.
 Pro Operation entstehen höchstens `max_retries + 1` GET-Requests. Timeout,
 Backoff und Rate Limit gelten pro Client-Instanz; kein verteilter Rate Limiter,
 keine globale Suchlaufbegrenzung. `Retry-After` wird respektiert; übersteigt es
-das Wartebudget, bricht der Adapter ab. Keine Redirects, Tokens oder
+das Wartebudget, bricht der Adapter ab. Bei 429/503 geben ORKG und arXiv eine
+validierte Dauer oder `None` über `retry_after_seconds` am Rate-Limit-Fehler aus;
+diese Information wird nicht über Neustarts gespeichert. Bei 429/503 mit
+unbekannter Frist stoppen ORKG-, arXiv- und OpenAlex-Clients ohne automatischen
+Retry; dieselbe Clientinstanz bleibt gesperrt. Keine Redirects, Tokens oder
 Schreibmethoden. Client per `async with` schließen. Er wird nicht automatisch
 von der API gestartet und implementiert nicht den älteren Mock-Vertrag
 `OrkgClient`: Seine Rückgabe enthält bewusst Pagination und Rohdaten.
@@ -102,6 +106,23 @@ vorhandene Dateien werden nicht überschrieben. ORKG-/arXiv-only-Vertrag 1.0 ist
 nicht kompatibel. Globale arXiv-Frequenzgrenzen müssen Betreiber koordinieren.
 [ORKG-022](tickets/ORKG-022-manual-multisource.md),
 [ADR-0011](decisions/ADR-0011-openalex-source.md).
+
+### Manueller GitHub-Kandidatenlauf
+
+`python -m orkg_system.workflows.github_candidates --output <neue-datei.json>`
+liest ausschließlich die öffentliche Suchphrase aus `RESEARCH_QUERY`. Der
+separate Workflow `Manual candidate research` ist ausschließlich manuell
+startbar und sendet die Phrase an ORKG, arXiv und OpenAlex. Der JSON-Vertrag
+`github_manual_candidate_discovery` Version 1.0 enthält nur ausgewählte
+Metadaten, keine Forschungsbeschreibung, Abstracts, Rohantworten oder
+ORKG-Publikationslinks; nicht sicher normalisierbare DOI-Werte werden ausgelassen.
+Titel und Autoren sind untrusted; sensible Inhalte sind nicht ausgeschlossen.
+Validierte Server-Cooldowns werden an den Aufrufenden
+übergeben; bei unbekannter Frist muss vor Neustart geklärt werden. Ungültige
+Eingaben und Quellfehler verhindern einen erfolgreichen Upload. `not_assessed`
+und `not_assessable` sind keine Bewertungen; eine Seite pro Quelle, keine
+Vollständigkeit. [ORKG-025](tickets/ORKG-025-github-candidate-research.md),
+[ADR-0012](decisions/ADR-0012-github-candidate-artifact.md).
 
 ## Relevance Service
 

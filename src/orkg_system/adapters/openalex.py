@@ -8,9 +8,10 @@ with spaces; original whitespace and formatting cannot be recovered. Returned
 metadata is untrusted. Raw bytes exist only on a successful page, in memory.
 
 The lock and one-second spacing apply per instance only, not across processes,
-clients or a shared network budget. Retry-After is not persisted across clients
-or runs: operators must coordinate cooldowns themselves. No daily budget is
-tracked. The free keyless budget is shared by the network. API terms, limits and
+clients or a shared network budget. An unknown 429/503 cooldown permanently
+blocks this instance. Retry-After is not persisted across clients or runs:
+operators must resolve unknown cooldowns and coordinate them themselves. No daily
+budget is tracked. The free keyless budget is shared by the network. API terms, limits and
 pricing can change; live compatibility and content rights require independent
 review. Strict validation may reject a whole page.
 """
@@ -52,7 +53,7 @@ class OpenAlexResponseError(OpenAlexError):
 
 
 class OpenAlexRateLimitError(OpenAlexError):
-    """A rate limit or server cooldown prevents the request."""
+    """Rate limit or server cooldown; unknown delays are represented by None."""
 
     def __init__(self, message: str, retry_after_seconds: float | None = None) -> None:
         super().__init__(message)
@@ -371,9 +372,17 @@ class OpenAlexClient:
                     continue
                 if status == 429 or status in (500, 502, 503, 504):
                     server_delay = _delay(retry_after)
-                    if retry_after is not None and server_delay is None:
+                    # An unknown server cooldown cannot be replaced by local backoff.
+                    if (retry_after is not None and server_delay is None) or (
+                        status in (429, 503) and server_delay is None
+                    ) or (
+                        status in (429, 503) and server_delay is not None
+                        and not math.isfinite(server_delay)
+                    ):
                         self._next_request = math.inf
-                        raise OpenAlexRateLimitError("invalid OpenAlex retry delay")
+                        raise OpenAlexRateLimitError(
+                            f"OpenAlex returned HTTP {status}; cooldown unknown"
+                        )
                     delay = max(float(2**attempt), server_delay or 0.0)
                     self._next_request = max(self._next_request, time.monotonic() + delay)
                     if delay > self._max_wait:
@@ -382,7 +391,7 @@ class OpenAlexClient:
                         )
                     if attempt < self._retries:
                         continue
-                    if status == 429 or server_delay is not None:
+                    if status in (429, 503) or server_delay is not None:
                         raise OpenAlexRateLimitError(
                             "OpenAlex requests a cooldown", server_delay
                         )

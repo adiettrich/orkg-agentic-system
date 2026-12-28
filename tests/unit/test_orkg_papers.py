@@ -173,13 +173,14 @@ async def test_retry_count_and_timeout() -> None:
     assert requests == 3
 
 
-async def test_temporary_error_is_retried() -> None:
+@pytest.mark.parametrize("status", [500, 502, 504])
+async def test_temporary_error_is_retried(status: int) -> None:
     requests = 0
 
     def handler(_: httpx.Request) -> httpx.Response:
         nonlocal requests
         requests += 1
-        return httpx.Response(503) if requests == 1 else httpx.Response(200, json=paper())
+        return httpx.Response(status) if requests == 1 else httpx.Response(200, json=paper())
 
     async with client(handler, requests_per_second=10) as adapter:
         assert (await adapter.get_paper("R123")).resource.resource_id == "R123"
@@ -245,14 +246,15 @@ def test_retry_after_leading_zeroes(header: str, expected: float) -> None:
     assert _retry_after(header) == expected
 
 
-async def test_retry_after_short_delay_is_respected() -> None:
+@pytest.mark.parametrize("status", [429, 503])
+async def test_retry_after_short_delay_is_respected(status: int) -> None:
     times: list[float] = []
     loop = asyncio.get_running_loop()
 
     def handler(_: httpx.Request) -> httpx.Response:
         times.append(loop.time())
         if len(times) == 1:
-            return httpx.Response(429, headers={"Retry-After": "0000000001"})
+            return httpx.Response(status, headers={"Retry-After": "0000000001"})
         return httpx.Response(200, json=paper())
 
     async with client(handler, requests_per_second=10) as adapter:
@@ -260,20 +262,106 @@ async def test_retry_after_short_delay_is_respected() -> None:
     assert len(times) == 2 and times[1] - times[0] >= 0.95
 
 
-async def test_final_rate_limit_preserves_cooldown() -> None:
+@pytest.mark.parametrize("status", [429, 503])
+async def test_final_rate_limit_preserves_cooldown(status: int) -> None:
     requests = 0
 
     def handler(_: httpx.Request) -> httpx.Response:
         nonlocal requests
         requests += 1
-        return httpx.Response(429, headers={"Retry-After": "120"})
+        return httpx.Response(status, headers={"Retry-After": "120"})
 
-    async with client(handler, max_retries=0, max_wait_seconds=2) as adapter:
-        with pytest.raises(OrkgRateLimitError):
+    async with client(handler, max_retries=2, max_wait_seconds=2) as adapter:
+        with pytest.raises(OrkgRateLimitError) as first:
             await adapter.get_paper("R123")
-        with pytest.raises(OrkgRateLimitError):
+        assert first.value.retry_after_seconds == 120
+        with pytest.raises(OrkgRateLimitError) as second:
             await adapter.get_paper("R123")
+        assert second.value.retry_after_seconds is not None
+        assert 119 <= second.value.retry_after_seconds <= 120
     assert requests == 1
+
+
+@pytest.mark.parametrize("status", [429, 503, 500, 502, 504])
+@pytest.mark.parametrize(("header", "expected"), [
+    ("0", 0.0), ("5", 5.0), ("9" * 30, None), ("malformed-SECRET", None),
+    ("Wed, 01 Jan 2020 00:00:00 GMT", 0.0),
+])
+async def test_zero_retry_propagates_sanitized_cooldown(
+    status: int, header: str, expected: float | None,
+) -> None:
+    requests = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal requests
+        requests += 1
+        return httpx.Response(status, headers={"Retry-After": header}, text="BODY-SECRET")
+
+    async with client(handler, max_retries=0) as adapter:
+        with pytest.raises(OrkgRateLimitError) as exc:
+            await adapter.get_paper("R123")
+    assert isinstance(exc.value, OrkgClientError)
+    assert exc.value.retry_after_seconds == expected
+    assert requests == 1
+    assert "SECRET" not in "".join(traceback.format_exception(exc.value))
+
+
+async def test_future_http_date_cooldown() -> None:
+    header = format_datetime(datetime.now(UTC) + timedelta(seconds=60))
+    async with client(
+        lambda _: httpx.Response(503, headers={"Retry-After": header}), max_retries=0,
+    ) as adapter:
+        with pytest.raises(OrkgRateLimitError) as exc:
+            await adapter.get_paper("R123")
+    assert exc.value.retry_after_seconds is not None
+    assert 58 <= exc.value.retry_after_seconds <= 60
+
+
+@pytest.mark.parametrize(("status", "header"), [
+    (429, None), (503, None),
+    *((status, header) for status in (429, 503, 500, 502, 504)
+      for header in ("", "bad-SECRET", "9" * 30)),
+])
+@pytest.mark.parametrize("max_retries", [0, 2])
+async def test_unknown_cooldown_never_implicitly_retries(
+    status: int, header: str | None, max_retries: int, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    requests = 0
+    now = 100.0
+    monkeypatch.setattr("orkg_system.adapters.orkg.papers.time.monotonic", lambda: now)
+
+    async def no_sleep(_: float) -> None:
+        pytest.fail("unknown cooldown must not be retried or slept away")
+
+    monkeypatch.setattr("orkg_system.adapters.orkg.papers.asyncio.sleep", no_sleep)
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal requests
+        requests += 1
+        if requests > 1:
+            return httpx.Response(200, json=paper())
+        return httpx.Response(status, headers={"Retry-After": header} if header is not None else {})
+
+    async with client(handler, max_retries=max_retries) as adapter:
+        with pytest.raises(OrkgRateLimitError) as exc:
+            await adapter.get_paper("R123")
+        assert exc.value.retry_after_seconds is None
+        now += 1_000_000
+        with pytest.raises(OrkgRateLimitError) as reused:
+            await adapter.search_papers(SearchQuery(text="graph"))
+        assert reused.value.retry_after_seconds is None
+    assert requests == 1
+    # Recreation clears only local state; real callers must first resolve the server's policy.
+    async with client(handler, max_retries=max_retries) as fresh:
+        await fresh.get_paper("R123")
+    assert requests == 2
+
+
+async def test_503_without_header_is_unknown_at_exhaustion() -> None:
+    async with client(lambda _: httpx.Response(503), max_retries=0) as adapter:
+        with pytest.raises(OrkgRateLimitError) as exc:
+            await adapter.get_paper("R123")
+    assert exc.value.retry_after_seconds is None
 
 
 @pytest.mark.parametrize(
